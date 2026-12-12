@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: netflix_frontend/package-lock.json
+      - run: npm ci
+        working-directory: netflix_frontend
+      - run: npm test -- --watchAll=false --runInBand
+        working-directory: netflix_frontend
+
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand(\"ping\").ok'"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      MONGO_DATABASE: netflix_ci
+      MONGO_CLUSTER: mongodb://localhost:27017/netflix_ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: maven
+      - run: bash ./mvnw -B test
+        working-directory: netflix_backend

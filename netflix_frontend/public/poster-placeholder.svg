@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450" viewBox="0 0 300 450">
+  <rect width="300" height="450" fill="#222"/>
+  <path d="M105 155h90v120h-90z" fill="#444"/>
+  <path d="m140 185 40 30-40 30z" fill="#ddd"/>
+  <text x="150" y="320" fill="#ddd" font-family="sans-serif" font-size="18" text-anchor="middle">Poster unavailable</text>
+</svg>

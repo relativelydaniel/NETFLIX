@@ -21,6 +21,7 @@ RUN apk update && apk upgrade --no-cache
 
 # Copy built static files from builder stage
 COPY --from=builder /app/build /usr/share/nginx/html
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 # Expose default HTTP port
 EXPOSE 80

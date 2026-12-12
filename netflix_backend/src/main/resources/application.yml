@@ -3,3 +3,6 @@ spring:
     mongodb:
       uri: ${MONGO_CLUSTER}
       database: ${MONGO_DATABASE}
+app:
+  cors:
+    allowed-origin: ${CORS_ALLOWED_ORIGIN:http://localhost:3000}

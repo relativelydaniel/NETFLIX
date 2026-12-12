@@ -1,0 +1,40 @@
+services:
+  mongo:
+    image: mongo:7
+    environment:
+      MONGO_INITDB_DATABASE: movies
+    volumes:
+      - mongo-data:/data/db
+      - ./netflix_backend/docker/mongo-init.js:/docker-entrypoint-initdb.d/10-seed-movies.js:ro
+      - ./netflix_backend/_data/movies.json:/seed/movies.json:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build:
+      context: ./netflix_backend
+    environment:
+      MONGO_DATABASE: movies
+      MONGO_CLUSTER: mongodb://mongo:27017/movies
+      CORS_ALLOWED_ORIGIN: http://localhost:3000
+    ports:
+      - "8080:8080"
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./netflix_frontend
+      args:
+        REACT_APP_API_URL: http://localhost:8080
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+volumes:
+  mongo-data:

@@ -6,28 +6,20 @@ The repository is composed of:
 
 - **Frontend:** JavaScript, HTML and CSS
 - **Backend:** Java and Maven
-- **Database:** MongoDB Atlas
+- **Database:** MongoDB (local Compose setup; Atlas can be configured separately)
 - **Containerisation:** Docker
-- **CI/CD:** GitHub Actions and Amazon ECR
-- **Deployment:** AWS EC2 and Portainer
+- **CI:** GitHub Actions tests on pull requests
+- **Deployment:** Local Docker Compose; the documented AWS deployment was not completed
 
 ---
 
 ## Phase 1 — Git and Initialising the Repository
 
-I began by cloning the frontend and backend repositories into my VS Code workspace. I initially cloned both projects separately and accidentally created duplicate Git structures. To correct this, I removed the existing Git metadata and converted the two projects into one repository.
+I brought the frontend and backend codebases together into this monorepo after initially cloning them separately. The early repository setup is historical; this repository is already initialized, so clone it once from its root:
 
 ```bash
-git clone <original-backend-repository>
-git clone <original-frontend-repository>
-
-rm -rf .git
-git init
-git branch -M main
-git remote add origin https://github.com/zendayasbrother/NETFLIX.git
-git add .
-git commit -m "Initial commit"
-git push -u origin main
+git clone https://github.com/relativelydaniel/NETFLIX.git
+cd NETFLIX
 ```
 
 This left me with a monorepo containing both application layers:
@@ -48,7 +40,7 @@ I created a MongoDB Atlas account and enabled multi-factor authentication before
 
 I then created a database and collection named `movies`. The collection was intended to store the application's movie data.
 
-From the **Drivers** connection method, I copied the MongoDB connection string and added it to the environment configuration used by the backend. The credentials and connection string were kept out of the source code.
+From the **Drivers** connection method, I copied the MongoDB connection string and configured it for the backend. I intended to keep credentials out of source, but a credential-named environment file was later committed. It has been removed from this branch's current tree, but remains in Git history; see the Security Note before reusing or publishing credentials.
 
 Example configuration:
 
@@ -99,83 +91,9 @@ I generated the AWS access keys through IAM and added them to GitHub as secrets.
 
 ## Phase 4 — Docker, Portainer and Deployment
 
-The planned final phase was to create an Ubuntu-based EC2 instance to act as the Docker host. The steps below describe the intended setup; I did not complete or verify this deployment.
+The planned production deployment used EC2, ECR, and Portainer. I did not complete or verify that deployment: no working AWS release pipeline or running application is provided by this repository. The old nested AWS workflow files were misplaced and hard-coded to an account/repository; they have been removed rather than activated. A root-level pull-request workflow now runs tests only and does not deploy to AWS.
 
-The inbound rules were configured as follows:
-
-- **22 — SSH:** My IP only
-- **80 — HTTP:** Anywhere
-- **443 — HTTPS:** Anywhere
-- **5000 — Backend:** Anywhere, for testing the backend service
-
-Docker was already available in my environment. I also enabled Docker's WSL integration through Docker Desktop by going to **Resources → WSL Integration**, enabling integration, and selecting Ubuntu.
-
-I verified Docker from Ubuntu and installed Portainer with the following command:
-
-```bash
-wsl -d Ubuntu
-docker --version
-docker run -d \
-  -p 8000:8000 \
-  -p 9443:9443 \
-  --name portainer \
-  --restart=always \
-  -v /var/run/docker.sock:/var/run/docker.sock \
-  -v portainer_data:/data \
-  portainer/portainer-ce:latest
-```
-
-I initially encountered a problem while creating the Portainer account and became stuck in a timeout loop. I removed the Portainer container and its data volume, then recreated it with an administrator password file:
-
-```bash
-docker rm -f portainer
-docker volume rm portainer_data
-
-echo -n "<PORTAINER_PASSWORD>" > /tmp/portainer_pass
-
-docker run -d \
-  -p 8000:8000 \
-  -p 9443:9443 \
-  --name portainer \
-  --restart=always \
-  -v /var/run/docker.sock:/var/run/docker.sock \
-  -v portainer_data:/data \
-  -v /tmp/portainer_pass:/tmp/portainer_pass \
-  portainer/portainer-ce:latest \
-  --admin-password-file=/tmp/portainer_pass
-```
-
-I then created a separate IAM user for Portainer and attached the `AmazonEC2ContainerRegistryFullAccess` policy so that Portainer could authenticate with ECR. In Portainer, I added the backend and frontend ECR repositories as registries and enabled authentication using the IAM access key and secret access key.
-
-Finally, I created a cumulative Portainer stack referencing both ECR images and the MongoDB configuration. The stack allowed the frontend and backend containers to run together on the Docker host while the backend connected to MongoDB Atlas.
-
-A simplified version of the stack configuration was:
-
-```yaml
-services:
-  backend:
-    image: <AWS_ACCOUNT_ID>.dkr.ecr.eu-north-1.amazonaws.com/netflix-backend:latest
-    container_name: netflix-backend
-    restart: unless-stopped
-    ports:
-      - "5000:5000"
-    environment:
-      MONGO_DATABASE: ${MONGO_DATABASE}
-      MONGO_CLUSTER: ${MONGO_CLUSTER}
-
-  frontend:
-    image: <AWS_ACCOUNT_ID>.dkr.ecr.eu-north-1.amazonaws.com/netflix-frontend:latest
-    container_name: netflix-frontend
-    restart: unless-stopped
-    ports:
-      - "80:80"
-    depends_on:
-      - backend
-```
-
-The actual port mappings must match the ports exposed by the Dockerfiles and the ports used by the Spring Boot application. I did not complete the deployment or verify the containers in Portainer.
-
-The intended deployment flow was:
+The original design was:
 
 ```text
 GitHub
@@ -191,7 +109,7 @@ Frontend and backend containers
 MongoDB Atlas
 ```
 
-The deployment was not completed, so this flow should be treated as a design rather than a running system. In particular, the checked-in workflows are not at GitHub's required repository-level `.github/workflows/` path, and the frontend API URL must be configured for the deployed backend.
+This is a record of the intended architecture, not a running system. Its port and access-control settings would need review before any public deployment.
 
 ---
 
@@ -216,23 +134,40 @@ For a production deployment, I would further restrict IAM permissions, avoid exp
 
 ```text
 NETFLIX/
+├── .github/workflows/ci.yml
+├── compose.yaml
+├── LICENSE
 ├── netflix_backend/
 ├── netflix_frontend/
-├── .github/
-│   └── workflows/
 └── README.md
 ```
+
+## Local Development with Compose
+
+Docker Compose describes the local services and their connections in `compose.yaml`. It starts MongoDB, seeds the sample movie catalogue on the first database initialization, builds the Spring Boot API and React frontend, and connects them without AWS or Atlas.
+
+With Docker and the Compose plugin installed, from the repository root:
+
+```bash
+docker compose up --build
+```
+
+Open the frontend at `http://localhost:3000`; the API is exposed at `http://localhost:8080`. Try the **Reviews** button on a movie to submit a review. The Nginx configuration supports reloading frontend routes directly. Stop the services with `docker compose down`; the local MongoDB volume is retained.
+
+The frontend URL is embedded at build time as `REACT_APP_API_URL`. The Compose file sets it to `http://localhost:8080`; use `netflix_frontend/.env.example` as a reference when building outside Compose. `netflix_backend/.env.example` shows the local MongoDB settings and allowed frontend origin. These examples use local values, not production credentials.
+
+The repository includes focused frontend tests and a GitHub Actions workflow for pull requests. To run the frontend tests locally, use `npm ci` and `npm test -- --watchAll=false --runInBand` from `netflix_frontend`. The backend has a Maven wrapper; its existing tests can be run with `bash ./mvnw -B test` from `netflix_backend` and MongoDB settings configured. **Neither the application nor these tests were run as part of this update.**
 
 ---
 
 ## Security Note
 
-Do not commit real MongoDB connection strings, AWS access keys, Portainer passwords, or other credentials. Replace the placeholders in this document with environment variables or GitHub/AWS secrets when configuring the application.
+Do not commit real MongoDB connection strings, AWS access keys, Portainer passwords, or other credentials. The tracked `netflix_backend/atlas-credentials.env` file has been removed from this branch's current tree without displaying its contents. It remains in earlier Git history and on `main` until the branch is merged; if it contained live credentials, revoke and rotate them.
 
 ## Current Status and Next Steps
 
 I did not finish or verify an end-to-end deployment. The repository contains a basic movie catalogue and review demo, not a streaming service. No build, test, or deployment was run as part of this update.
 
-Some deployment wiring is now in place: the backend reads `MONGO_CLUSTER` and `MONGO_DATABASE` from its environment, and the frontend API URL can be set with `REACT_APP_API_URL`. For a local frontend build, set `REACT_APP_API_URL` to the backend URL before building. For the frontend Docker image, pass it as a build argument, for example `--build-arg REACT_APP_API_URL=https://api.example.com`. These are build-time settings; changing a container environment variable after the static frontend has been built will not change its API URL.
+The local Compose path and PR checks are now documented/configured but have not been executed. Deployment to AWS, Cloudflare, or any other hosted platform remains unfinished. The Spring Boot backend is not a Cloudflare Worker; a Cloudflare-only deployment would require hosting Java elsewhere or migrating the API and data layer. Terraform and Cloudflare infrastructure have not been implemented.
 
-Before attempting a deployment, the remaining work includes placing and correcting the CI workflows at the repository root, configuring the database and runtime secrets outside source control, restricting the backend's permissive CORS configuration, and verifying the frontend/backend connection with a smoke test. The existing Spring Boot backend is not a Cloudflare Worker; a Cloudflare-only deployment would require hosting the Java service elsewhere or migrating the API and data layer. Terraform and Cloudflare infrastructure have not been implemented here.
+Before a public deployment, configure production database secrets and the frontend's allowed CORS origin outside source control, and validate the frontend/API flow on the selected host. The MIT license covers original project code; third-party movie artwork, metadata, and trailers remain subject to their own terms.
