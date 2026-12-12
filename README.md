@@ -1,6 +1,6 @@
 # Netflix Full-Stack Deployment
 
-This repository contains a full-stack Netflix-style application made up of a frontend and backend, deployed with Docker on AWS. The project documents my process of bringing two separate codebases together, connecting the application to MongoDB Atlas, automating image builds with GitHub Actions, and deploying the containers through Portainer.
+This repository contains a full-stack Netflix-style demo made up of a frontend and backend. It documents an intended Docker/AWS deployment using MongoDB Atlas, GitHub Actions, and Portainer. **The deployment was not completed or verified.**
 
 The repository is composed of:
 
@@ -99,7 +99,7 @@ I generated the AWS access keys through IAM and added them to GitHub as secrets.
 
 ## Phase 4 — Docker, Portainer and Deployment
 
-For the final phase, I created an Ubuntu-based EC2 instance to act as the Docker host. I selected a `t3.micro` instance and configured the security group to allow the traffic required by the application while restricting SSH access to my own IP address.
+The planned final phase was to create an Ubuntu-based EC2 instance to act as the Docker host. The steps below describe the intended setup; I did not complete or verify this deployment.
 
 The inbound rules were configured as follows:
 
@@ -173,9 +173,9 @@ services:
       - backend
 ```
 
-The actual port mappings must match the ports exposed by the Dockerfiles and the ports used by the Spring Boot application. After deploying the stack, I checked Portainer to confirm that both containers were running and used their logs to identify any startup or connection problems.
+The actual port mappings must match the ports exposed by the Dockerfiles and the ports used by the Spring Boot application. I did not complete the deployment or verify the containers in Portainer.
 
-The resulting deployment flow was:
+The intended deployment flow was:
 
 ```text
 GitHub
@@ -191,7 +191,7 @@ Frontend and backend containers
 MongoDB Atlas
 ```
 
-This final phase brought together the earlier work. GitHub stored the code, Actions built and published the images, ECR stored the private images, Portainer pulled and managed them, and MongoDB Atlas provided the application's persistent data layer.
+The deployment was not completed, so this flow should be treated as a design rather than a running system. In particular, the checked-in workflows are not at GitHub's required repository-level `.github/workflows/` path, and the frontend API URL must be configured for the deployed backend.
 
 ---
 
@@ -228,3 +228,11 @@ NETFLIX/
 ## Security Note
 
 Do not commit real MongoDB connection strings, AWS access keys, Portainer passwords, or other credentials. Replace the placeholders in this document with environment variables or GitHub/AWS secrets when configuring the application.
+
+## Current Status and Next Steps
+
+I did not finish or verify an end-to-end deployment. The repository contains a basic movie catalogue and review demo, not a streaming service. No build, test, or deployment was run as part of this update.
+
+Some deployment wiring is now in place: the backend reads `MONGO_CLUSTER` and `MONGO_DATABASE` from its environment, and the frontend API URL can be set with `REACT_APP_API_URL`. For a local frontend build, set `REACT_APP_API_URL` to the backend URL before building. For the frontend Docker image, pass it as a build argument, for example `--build-arg REACT_APP_API_URL=https://api.example.com`. These are build-time settings; changing a container environment variable after the static frontend has been built will not change its API URL.
+
+Before attempting a deployment, the remaining work includes placing and correcting the CI workflows at the repository root, configuring the database and runtime secrets outside source control, restricting the backend's permissive CORS configuration, and verifying the frontend/backend connection with a smoke test. The existing Spring Boot backend is not a Cloudflare Worker; a Cloudflare-only deployment would require hosting the Java service elsewhere or migrating the API and data layer. Terraform and Cloudflare infrastructure have not been implemented here.

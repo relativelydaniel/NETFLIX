@@ -1,0 +1,5 @@
+spring:
+  data:
+    mongodb:
+      uri: ${MONGO_CLUSTER}
+      database: ${MONGO_DATABASE}

@@ -9,6 +9,8 @@ RUN npm ci
 
 # Copy source files and build
 COPY . .
+ARG REACT_APP_API_URL=http://localhost:8080
+ENV REACT_APP_API_URL=$REACT_APP_API_URL
 RUN npm run build
 
 # Stage 2: Production Web Server

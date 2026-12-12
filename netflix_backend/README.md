@@ -87,19 +87,11 @@ mvn --version
 
 ## 🗄️ Environment Configuration
 
-Before running the application, configure your MongoDB credentials:
+The backend reads its MongoDB settings from environment variables, as configured in `src/main/resources/application.yml`. Set these variables in your runtime environment or container configuration; do not commit real credentials.
 
-**File location:**
-
-```
-src/main/java/resources/.env
-```
-
-**Add the following:**
-
-```
-MONGO_DATABASE=your_database_name
-MONGO_CLUSTER=your_cluster_url
+```bash
+export MONGO_DATABASE=movies
+export MONGO_CLUSTER='mongodb+srv://<username>:<password>@<cluster>/<database>?retryWrites=true&w=majority'
 ```
 
 ---
